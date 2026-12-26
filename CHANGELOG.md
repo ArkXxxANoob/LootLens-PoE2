@@ -1,4 +1,12 @@
 # Changelog
 
+## 1.0.1
+- Fixed: Mobalytics guides that use both weapon sets lost most of their passive tree.
+- Fixed: a damaged Path of Building file looked loaded, but showed the previous build's numbers.
+- Fixed: a file that failed to load was still added to the Build list.
+- Fixed: guide pages with no build in them, such as shopping lists, are skipped.
+- Better stage names, and a closer pick of the stage for your level.
+- A fuller description in the README.
+
 ## 1.0.0
 - First public version. Tested with Path of Building (PoE2) 0.28.0.

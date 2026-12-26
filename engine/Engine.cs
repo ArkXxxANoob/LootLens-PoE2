@@ -129,7 +129,9 @@ namespace BuildTracker {
       List<KeyValuePair<string, BuildSource>> found = new List<KeyValuePair<string, BuildSource>>();
       if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) {
         if (new FileInfo(path).Length > 20000000) throw new Exception("That file is too big to be a build.");
-        found.Add(new KeyValuePair<string, BuildSource>(Path.GetFileNameWithoutExtension(path), Decode(File.ReadAllText(path))));
+        BuildSource one = Decode(File.ReadAllText(path));
+        if (one.Empty()) throw new Exception("That page of the guide has no passives or skills in it, so there's nothing to load. Pick another stage.");
+        found.Add(new KeyValuePair<string, BuildSource>(Path.GetFileNameWithoutExtension(path), one));
         return found;
       }
       using (ZipArchive z = new ZipArchive(File.OpenRead(path), ZipArchiveMode.Read)) {
@@ -137,7 +139,7 @@ namespace BuildTracker {
           string ext = Path.GetExtension(e.Name).ToLowerInvariant();
           if ((ext != ".build" && ext != ".xml" && ext != ".txt") || e.Length > 20000000 || found.Count >= 50) continue;
           using (StreamReader r = new StreamReader(e.Open(), Encoding.UTF8)) {
-            try { found.Add(new KeyValuePair<string, BuildSource>(Path.GetFileNameWithoutExtension(e.Name), Decode(r.ReadToEnd()))); }
+            try { BuildSource b = Decode(r.ReadToEnd()); if (!b.Empty()) found.Add(new KeyValuePair<string, BuildSource>(Path.GetFileNameWithoutExtension(e.Name), b)); }
             catch (Exception) { } // a readme or something else in the zip
           }
         }
@@ -153,10 +155,20 @@ namespace BuildTracker {
         if (Kind == "xml") {
           MatchCollection specs = Regex.Matches(Text, "<Spec [^>]*>");
           int n; if (!int.TryParse(Attr(Regex.Match(Text, "<Tree [^>]*>").Value, "activeSpec"), out n)) n = 1;
-          return n < 1 || n > specs.Count ? -1 : Attr(specs[n - 1].Value, "nodes").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Length;
+          return n < 1 || n > specs.Count ? -1 : new HashSet<string>(Attr(specs[n - 1].Value, "nodes").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)).Count;
         }
         object v; Dictionary<string, object> o = (Dictionary<string, object>)Engine.Json.DeserializeObject(Text);
-        return o.TryGetValue("passives", out v) && v is object[] ? ((object[])v).Length : -1;
+        if (!o.TryGetValue("passives", out v) || !(v is object[])) return -1;
+        // The same passive can be listed for both weapon sets, and points in the two sets are shared.
+        Dictionary<string, int> sets = new Dictionary<string, int>();
+        foreach (object p in (object[])v) {
+          Dictionary<string, object> d = p as Dictionary<string, object>; object id = p, ws = null; int set, old;
+          if (d != null) { if (!d.TryGetValue("id", out id)) continue; d.TryGetValue("weapon_set", out ws); }
+          int.TryParse(Convert.ToString(ws), out set);
+          string key = Convert.ToString(id); sets[key] = sets.TryGetValue(key, out old) && old != set ? 0 : set;
+        }
+        int one = 0, two = 0; foreach (int x in sets.Values) if (x == 1) one++; else if (x == 2) two++;
+        return sets.Count - Math.Min(one, two);
       } catch (Exception) { return -1; }
     }
 
@@ -198,13 +210,30 @@ namespace BuildTracker {
       if (who == "" || who == "None") who = Kind == "xml" ? Attr(tag, "className") : "";
       return (who == "" ? "Link" : who) + " " + t.ToString("d MMM HH.mm", System.Globalization.CultureInfo.InvariantCulture);
     }
+    // Roughly how many passive points a character has: levels, quest rewards by act (Path of Building's figures) and ascendancy.
+    static int PointsAt(int level) {
+      int n = level - 1;
+      foreach (int l in new[] { 16, 33, 46, 54, 61, 65 }) if (level >= l) n += 4;
+      foreach (int l in new[] { 22, 38, 60, 75 }) if (level >= l) n += 2;
+      return n;
+    }
+    // A page of the guide with no passives and no skills, such as a shopping list.
+    bool Empty() {
+      if (Kind != "build") return false;
+      try {
+        Dictionary<string, object> o = (Dictionary<string, object>)Engine.Json.DeserializeObject(Text);
+        foreach (string k in new[] { "passives", "skills" }) { object v; if (o.TryGetValue(k, out v) && v is object[] && ((object[])v).Length > 0) return false; }
+        return true;
+      } catch (Exception) { return false; }
+    }
+
     public static int BestStage(List<KeyValuePair<string, BuildSource>> l, int level) {
       int best = 0, bestN = -1, biggest = 0, biggestN = -1;
       for (int i = 0; i < l.Count; i++) if (l[i].Value.Act > 0 && ActLevels[l[i].Value.Act - 1] >= level) return i;
       for (int i = 0; i < l.Count; i++) {
         int n = l[i].Value.Passives();
         if (n > biggestN) { biggest = i; biggestN = n; }
-        if (l[i].Value.Act == 0 && n >= level + 15 && (bestN < 0 || n < bestN)) { best = i; bestN = n; }
+        if (l[i].Value.Act == 0 && n >= PointsAt(level) && (bestN < 0 || n < bestN)) { best = i; bestN = n; }
       }
       return bestN < 0 ? biggest : best;
     }
@@ -222,10 +251,16 @@ namespace BuildTracker {
         names.Add(ActNames[a - 1] + " (estimate)"); builds.Add(new BuildSource { Kind = real[first].Value.Kind, Text = real[first].Value.Text, Act = a });
       }
       if (builds.Count == 0) return real;
-      string title = real[first].Key; int mark = title.IndexOf(" (", StringComparison.Ordinal);
-      bool numbered = real.TrueForAll(delegate(KeyValuePair<string, BuildSource> k) { return Regex.IsMatch(k.Key, "\\(\\d+ of \\d+\\)"); });
-      if (numbered) title = title.Substring(0, mark); else if (title.Length > 50) title = title.Substring(0, 50).Trim();
-      foreach (KeyValuePair<string, BuildSource> k in real) { names.Add(numbered ? Regex.Replace(k.Key, "^.*?\\(\\d+ of \\d+\\) ", "") : real.Count == 1 ? "Full guide" : k.Key); builds.Add(k.Value); }
+      // Names come as "Guide (1 of 5) Day1" (already split), "Day1 - Guide" (Mobalytics, cut short), or just the guide's name.
+      string title = "";
+      foreach (KeyValuePair<string, BuildSource> k in real) {
+        Match m = Regex.Match(k.Key, "^(.*?) \\(\\d+ of \\d+\\) (.*)$"); int dash = k.Key.LastIndexOf(" - ", StringComparison.Ordinal);
+        string guide = m.Success ? m.Groups[1].Value : real.Count > 1 && dash > 0 ? k.Key.Substring(dash + 3) : k.Key;
+        if (guide.Length > title.Length) title = guide;
+        names.Add(m.Success ? m.Groups[2].Value : real.Count == 1 ? "Full guide" : dash > 0 ? k.Key.Substring(0, dash) : k.Key);
+        builds.Add(k.Value);
+      }
+      if (title.Length > 50) title = title.Substring(0, 50).Trim();
       List<KeyValuePair<string, BuildSource>> all = new List<KeyValuePair<string, BuildSource>>();
       for (int i = 0; i < builds.Count; i++) all.Add(new KeyValuePair<string, BuildSource>(title + " (" + (i + 1).ToString(builds.Count > 9 ? "00" : "0") + " of " + builds.Count + ") " + names[i], builds[i]));
       return all;

@@ -6,13 +6,45 @@ The numbers come from [Path of Building](https://github.com/PathOfBuildingCommun
 
 > This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
-## What you get
+## What LootLens is
 
-- **A verdict on each item**: damage change, survival change, what you gain, what you lose, and the reason.
-- **Upgrade plan**: for each slot, what your guide uses, which stats you can realistically find at your level, and the best runes.
-- **My finds**: items you checked, re-scored whenever your gear, level or build changes.
-- **Waystone check**: whether an endgame map is safe for your level and resistances, what makes it dangerous, and what it rewards.
-- **Guide and reality together**: follow a guide's build while being scored on the gear you actually own.
+LootLens is a free Windows app that sits beside the game, for example on a second monitor. You give it two things: **the build you're following** and **the gear you're wearing**. From then on, every item you copy with Ctrl+C is put on your character inside Path of Building's calculator and compared with what you have on now. You get a plain answer in a small pop-up, so you don't have to work out whether 40 life beats 12% spell damage.
+
+It's for anyone following a guide who keeps finding items that aren't quite what the guide says.
+
+## How it works
+
+1. **Your build.** LootLens reads a guide's passive tree, skills, support gems and gear from a link, a code or a file.
+2. **Your gear.** You copy each piece you're wearing once. LootLens remembers it.
+3. **An item drops.** You hover it and press Ctrl+C, the game's own copy shortcut.
+4. **The calculation.** Path of Building's calculator runs with the new item in place of yours, for each slot it could go in.
+5. **The verdict.** A pop-up shows the damage change, the survival change, what you gain, what you lose, and why.
+
+Everything is calculated on your own PC. LootLens never presses a key in the game or changes it.
+
+## Every feature
+
+**Checking items**
+- **Verdict pop-up**: EQUIP, SLIGHTLY BETTER, YOUR CALL, KEEP or SKIP, with the numbers and the reason. It doesn't take focus from the game.
+- **All gear slots**: weapons, off hands, armour, belts, amulets, both rings, flasks, charms and jewels, including two-handers, dual wielding and your second weapon set.
+- **Fair rune comparison**: a new item without runes is also tested with the runes you use now.
+- **Waystone check**: GOOD TO RUN, RISKY or NOT YET, from your level, your resistances and the map's modifiers.
+- **I equipped this**: one click in the pop-up updates your saved gear.
+- **Pause**: ignore Ctrl+C for a while.
+
+**Following a build**
+- **Load almost any guide**: Path of Building links and codes, Mobalytics build files, `.build` files and `.zip` files.
+- **Stages for every guide**: Act 1 to endgame. The author's own stages are used when there are any, and estimated when there aren't.
+- **Main skill choice**: pick the skill that does your damage. LootLens remembers it for each build.
+- **Check my level**: reads your level from the game's log when you press it.
+- **Reset build**: clear the guide and start another, with a way to bring the old one back.
+
+**The tabs**
+- **My finds**: everything worth keeping, best first, re-scored whenever your gear, level or build changes.
+- **Upgrade plan**: for each slot, the guide's version, which of its stats you already have, what you can realistically find at your level, and the best runes. The overview shows what to upgrade first.
+- **My gear**: what you're wearing. Update it by copying, import your own character from Path of Building, or undo the last change.
+- **History**: every item you checked.
+- **How it decides + safety**: the exact rules, inside the app.
 
 ## Install (Windows 10 or 11, 64-bit)
 
@@ -77,8 +109,12 @@ The tracker isn't written for one build. It asks Path of Building, which covers 
 | 1,851 item bases and 507 unique items | All read without a crash |
 | 572 skills, each on its own | 381 show damage. Most of the other 191 are buffs, curses, auras and triggers, which do no damage themselves |
 | Dual wielding, shields, quivers, two-handers, minions | Work |
+| Act stages made for all 27 ascendancies (135 stages) | Points, connections and gem levels were all possible |
+| Three full Mobalytics guides, 19 stages | Every skill, support gem and gear slot loaded. Passives did too, except a few that aren't joined to the rest of the guide's own tree. The app tells you when that happens |
+| Three players' shared characters (Deadeye, Infernalist, Stormweaver) | Damage and life for the Deadeye and Stormweaver matched the numbers saved in the build exactly. The Infernalist's life matched, and its energy shield was 1.5% lower than saved, which is also what Path of Building 0.28.0 itself gives |
+| Damaged files and half-copied codes | Refused, and the build you had stays loaded |
 
-These are basic setups, not finished endgame builds, so treat close calls with care.
+Most of these are basic setups, not finished endgame builds, so treat close calls with care.
 
 - Damage means the **Main skill** selected at the top. If that isn't what you kill things with, change it. The tracker remembers your choice for each build.
 - If the main skill shows 0 DPS, only survival is compared, and the pop-up says so. Pick the skill that does your damage.
@@ -144,7 +180,7 @@ No build step: `run.ps1` compiles the C# with Windows PowerShell when it starts,
 | `engine/Engine.cs` | Runs Lua inside the app, and reads build links |
 | `engine/engine.lua` | Loads builds and scores items with Path of Building |
 | `engine/pob_stubs.lua` | Path of Building's file that lets it run without its window |
-| `tests/` | Class and setup checks. Run from the Path of Building folder with LuaJIT, with `TRACKER_ENGINE` set to the engine folder |
+| `tests/` | Class, setup, guide and act-stage checks. Run from the Path of Building folder with LuaJIT, with `TRACKER_ENGINE` set to the engine folder |
 
 Your `gear`, `builds` and `data` folders are created on first run and ignored by git. Don't commit other people's guide files.
 

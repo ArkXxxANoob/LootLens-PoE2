@@ -318,20 +318,22 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
     }
 
     // Anything you load is a guide. Only "Import my character" may change My gear.
+    readonly List<string> toDelete = new List<string>(); // files the new ones replace
+    readonly Dictionary<string, string> toSave = new Dictionary<string, string>(); // new builds, written only once the one being opened has loaded
     void AddGuide(List<KeyValuePair<string, BuildSource>> all) {
       all = BuildSource.WithActs(all);
       int pick = BuildSource.BestStage(all, (int)level.Value);
-      string load = "";
+      string load = ""; toSave.Clear(); toDelete.Clear();
       for (int i = 0; i < all.Count; i++) {
         string name = Safe(all[i].Key); if (name.StartsWith(Mine)) name = "Guide - " + name;
-        if (i == pick) load = name; else File.WriteAllText(Path.Combine(buildsDir, name + "." + all[i].Value.Kind), all[i].Value.Saved);
+        if (i == pick) load = name; else toSave[Path.Combine(buildsDir, name + "." + all[i].Value.Kind)] = all[i].Value.Saved;
       }
       loadedNote = all.Count > 1 ? "This guide has " + all.Count + " stages. I picked the closest for level " + level.Value + "; switch stages in the Build list" : "";
       Keep(all[pick].Value, load, false);
     }
     void Keep(BuildSource b, string name, bool mine) {
       string file = name + "." + b.Kind;
-      File.WriteAllText(Path.Combine(buildsDir, file), b.Saved);
+      toSave[Path.Combine(buildsDir, file)] = b.Saved;
       LoadBuild(b, file, mine);
     }
     void ImportMine() {
@@ -358,8 +360,8 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
           List<KeyValuePair<string, BuildSource>> all = BuildSource.Stages(b, name);
           int before = all.Count; all = BuildSource.WithActs(all);
           if (all.Count > 1 && (!m.Success || m.Groups[2].Value == before.ToString() && all.Count > before)) {
-            foreach (string f in m.Success ? Directory.GetFiles(buildsDir, name + " (* of " + before + ") *.xml") : new[] { path }) File.Delete(f);
-            AddGuide(all); return;
+            string[] outdated = m.Success ? Directory.GetFiles(buildsDir, name + " (* of " + before + ") *.xml") : new[] { path };
+            AddGuide(all); toDelete.AddRange(outdated); return;
           }
         }
         LoadBuild(b, file, false);
@@ -512,7 +514,6 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
       string lv = level.Value.ToString(CultureInfo.InvariantCulture);
       bool own = file.StartsWith(Mine + ".");
       string guideFile = Path.Combine(buildsDir, Setting("guide") == "" ? "?none" : Setting("guide"));
-      if (!own) Setting("guide", file);
       engine.Run<Obj>(delegate {
         if (own && File.Exists(guideFile)) { BuildSource g = BuildSource.Decode(File.ReadAllText(guideFile)); engine.Call("LH_load", g.Kind, g.Text, lv, "0", g.Act.ToString()); }
         engine.Call("LH_load", b.Kind, b.Text, takeGear ? "" : lv, own ? "1" : "0", b.Act.ToString());
@@ -531,13 +532,30 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
           string bad = J.S(worn, "bad"); worn = engine.CallJson("LH_main", J.S(s, "index")); worn["bad"] = bad; break;
         }
         return worn;
-      }, Ui<Obj>(delegate(Obj info) {
-        if (started != resets) return;
+      }, delegate(Obj info, Exception err) {
+        if (err != null) { KeepOld(err, b); return; }
+        Ui<Obj>(delegate(Obj ok) { Loaded(ok, b, file, takeGear, own, started); })(info, null);
+      });
+    }
+    // The new build wouldn't load. Save nothing, and put the build you had back, because the calculator has let go of it.
+    void KeepOld(Exception err, BuildSource failed) {
+      if (IsDisposed || !IsHandleCreated) return;
+      BeginInvoke((Action)delegate {
+        toSave.Clear(); toDelete.Clear(); loadedNote = ""; Fail(err); FillStages();
+        MessageBox.Show(this, err.Message + (current != null && current != failed ? "\n\nYour current build is still loaded." : ""), "LootLens PoE2", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (current != null && current != failed) { loadedNote = "The other build couldn't be loaded, so I kept this one"; LoadBuild(current, currentName, false); }
+      });
+    }
+    void Loaded(Obj info, BuildSource b, string file, bool takeGear, bool own, int started) {
+        if (started != resets) { toSave.Clear(); toDelete.Clear(); return; }
+        foreach (string f in toDelete) File.Delete(f);
+        foreach (KeyValuePair<string, string> f in toSave) File.WriteAllText(f.Key, f.Value);
+        toSave.Clear(); toDelete.Clear();
+        if (!own) Setting("guide", file);
         current = b; currentName = file; Setting("build", file);
         if (takeGear) level.Value = Math.Max(1, Math.Min(100, (decimal)J.N(info, "level")));
         Setting("level", level.Value.ToString(CultureInfo.InvariantCulture));
         FillStages(); ShowInfo(info); AfterChange();
-      }));
     }
 
     // worker thread

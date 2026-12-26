@@ -245,6 +245,27 @@ local function trimToAct(index)
 	table.insert(info.warnings, "This act stage is an estimate worked out from the guide's later tree")
 end
 
+-- Mobalytics lists a passive twice when it is taken for both weapon sets, or as a normal point and a set point. Path of Building
+-- keeps only the last one, which can cut most of the tree off, so merge them: anything not for one set alone is a normal passive.
+local function mergePassives(list)
+	local out, at = {}, {}
+	for _, p in ipairs(type(list) == "table" and list or {}) do
+		if type(p) == "string" then p = { id = p } end
+		if type(p) == "table" and p.id then
+			local old = at[p.id]
+			if not old then
+				local copy = {}
+				for k, v in pairs(p) do copy[k] = v end
+				at[p.id] = copy; table.insert(out, copy)
+			else
+				if (tonumber(old.weapon_set) or 0) ~= (tonumber(p.weapon_set) or 0) then old.weapon_set = nil end
+				old.additional_text = old.additional_text or p.additional_text
+			end
+		end
+	end
+	return out
+end
+
 function LH_load(kind, text, level, own, act)
 	level = tonumber(level)
 	info = { warnings = {} }
@@ -252,6 +273,13 @@ function LH_load(kind, text, level, own, act)
 	if kind == "xml" then
 		-- Some sites leave rune ID codes in the item text. Path of Building tries to read them as stats, which can take minutes.
 		text = text:gsub("Rune ID: [^\n<]*", "")
+		-- Given a damaged file, Path of Building quietly keeps the build it already had, so check it first.
+		local parsed = common.xml.ParseXML(text)
+		local root, parts = parsed and parsed[1], {}
+		for _, e in ipairs(type(root) == "table" and root or {}) do if type(e) == "table" and e.elem then parts[e.elem] = e end end
+		local spec
+		for _, e in ipairs(parts.Tree or {}) do if type(e) == "table" and e.elem == "Spec" then spec = true end end
+		if not parts.Build or not spec then error("That Path of Building file is damaged or incomplete. Copy the code or download the file again.") end
 		main:SetMode("BUILD", false, "Tracker", text); frame()
 		if not B().itemsTab then error("Path of Building could not open that build.") end
 		if level then B().characterLevel = level; B().characterLevelAutoMode = false end
@@ -264,9 +292,10 @@ function LH_load(kind, text, level, own, act)
 		local b = B()
 		b.characterLevel = level or 60; b.characterLevelAutoMode = false
 		b.skillsTab.defaultGemLevel = "characterLevel"
+		t.passives = mergePassives(t.passives)
 		local unknown, disconnected = bp.ImportTree(b.spec, t)
 		if #unknown > 0 then table.insert(info.warnings, #unknown .. " passives in the guide are not in the current tree") end
-		if disconnected > 0 then table.insert(info.warnings, disconnected .. " passives in the guide are not connected") end
+		if disconnected > 0 then table.insert(info.warnings, disconnected == 1 and "1 passive in the guide isn't joined to the rest of its tree, so it isn't counted" or disconnected .. " passives in the guide aren't joined to the rest of its tree, so they aren't counted") end
 		local set = b.skillsTab:NewSkillSet(nil, "Guide")
 		local bad = bp.ImportSkills(b.skillsTab, set, t)
 		if #bad > 0 then table.insert(info.warnings, #bad .. " gems in the guide were not recognised: " .. table.concat(bad, ", ")) end
