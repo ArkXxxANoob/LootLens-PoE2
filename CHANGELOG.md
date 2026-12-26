@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3
+- Description rewritten: shorter, no repeats, and setup steps in order. The app itself is unchanged from 1.0.2.
+
 ## 1.0.2
 - Guides that leave out a small joining passive no longer lose the part of the tree beyond it. The missing passive is added, and the app says so.
 
