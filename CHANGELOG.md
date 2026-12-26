@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2
+- Guides that leave out a small joining passive no longer lose the part of the tree beyond it. The missing passive is added, and the app says so.
+
 ## 1.0.1
 - Fixed: Mobalytics guides that use both weapon sets lost most of their passive tree.
 - Fixed: a damaged Path of Building file looked loaded, but showed the previous build's numbers.

@@ -74,6 +74,7 @@ Windows may warn you because the file came from the internet and isn't signed. A
 **Every guide is split into stages** in the **Build** list, and the tracker picks the closest for your level. Switch as you level up.
 
 - Stages the author made (Act 1, Early maps, Endgame and so on) are used as they are. This works for Path of Building guides with several sets, and for zips of `.build` files.
+- If a guide leaves out a small passive that joins two parts of its tree, the tracker adds it and tells you.
 - If a guide starts after the campaign, the tracker adds **Act 1, Act 2, Act 3, Act 4** and **Before maps**, marked **(estimate)**. It keeps the passives you could have by then, nearest notable first, and only the skills, gem levels and support gems that fit. An author's own levelling guide is better when there is one, because many builds level with different skills.
 
 3. Go to **My gear**, tick **Update my gear**, press Ctrl+C on each thing you're wearing (rings, flasks and charms too), then untick it.
@@ -110,7 +111,7 @@ The tracker isn't written for one build. It asks Path of Building, which covers 
 | 572 skills, each on its own | 381 show damage. Most of the other 191 are buffs, curses, auras and triggers, which do no damage themselves |
 | Dual wielding, shields, quivers, two-handers, minions | Work |
 | Act stages made for all 27 ascendancies (135 stages) | Points, connections and gem levels were all possible |
-| Three full Mobalytics guides, 19 stages | Every skill, support gem and gear slot loaded. Passives did too, except a few that aren't joined to the rest of the guide's own tree. The app tells you when that happens |
+| Five full Mobalytics guides, 29 stages | Every skill, support gem and gear slot loaded. Passives did too, except a few, mostly jewel sockets, that sit far from the rest of the guide's own tree. The app tells you when that happens |
 | Three players' shared characters (Deadeye, Infernalist, Stormweaver) | Damage and life for the Deadeye and Stormweaver matched the numbers saved in the build exactly. The Infernalist's life matched, and its energy shield was 1.5% lower than saved, which is also what Path of Building 0.28.0 itself gives |
 | Damaged files and half-copied codes | Refused, and the build you had stays loaded |
 

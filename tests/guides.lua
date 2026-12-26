@@ -8,6 +8,13 @@ local function count(p) LH_load("build",json.encode({ascendancy="Monk3",passives
 local plain,both,mixed={}, {}, {}
 for k,id in ipairs(ids) do plain[#plain+1]={id=id} both[#both+1]={id=id,weapon_set=1} both[#both+1]={id=id,weapon_set=2} mixed[#mixed+1]={id=id} if k%3==0 then mixed[#mixed+1]={id=id,weapon_set=1+k%2} end end
 assert(count(plain)==100,"plain") assert(count(both)==100,"both sets") assert(count(mixed)==100,"normal and set")
+-- A guide that leaves out one small joining passive must not lose everything beyond it.
+local gap
+for k,id in ipairs(ids) do if k>1 and k%6==0 then local node for _,x in pairs(LH_MAIN.main.modes.BUILD.spec.nodes) do if x.stringId==id then node=x end end
+	if node.type=="Normal" then local p={} for j,o in ipairs(ids) do if j~=k then p[#p+1]={id=o} end end
+		local cut=0 for _,l in ipairs(node.linked) do for _,o in ipairs(ids) do if o==l.stringId then cut=cut+1 end end end
+		if cut>1 and count(p)>=99 then gap=(gap or 0)+1 elseif cut>1 then error("lost passives beyond "..id..": "..count(p)) end end end end
+assert(gap,"no gap tested")
 -- Damaged files must be refused, not shown as the build that was open before.
 for _,bad in ipairs{{"build","{ broken"},{"build","{}"},{"xml","<PathOfBuilding2><Tree></PathOfBuilding2>"},{"xml","<PathOfBuilding2><Build level=\"9\"/></PathOfBuilding2>"}} do assert(not pcall(LH_load,bad[1],bad[2],"60","0","0"),bad[2]) end
 P("ok guides")

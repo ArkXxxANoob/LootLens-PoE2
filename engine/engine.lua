@@ -266,6 +266,30 @@ local function mergePassives(list)
 	return out
 end
 
+-- Some guides leave out a small passive that joins two parts of their tree, which would cut off everything beyond it.
+-- Returns up to two ordinary passives that reach the nearest cut-off one, or nil if it is further away than that.
+local function joinGap(spec, list)
+	local wanted, queue, from, steps = {}, {}, {}, {}
+	for _, p in ipairs(list) do wanted[p.id] = true end
+	for _, n in pairs(spec.allocNodes) do if not n.ascendancyName and n.type ~= "AscendClassStart" then table.insert(queue, n); steps[n.id] = 0 end end
+	table.sort(queue, function(a, b) return a.id < b.id end)
+	local i = 1
+	while queue[i] do
+		local n = queue[i]; i = i + 1
+		for _, o in ipairs(n.linked) do
+			if not steps[o.id] and not o.ascendancyName and o.stringId then
+				if wanted[o.stringId] then
+					local out = {}
+					while steps[n.id] > 0 do table.insert(out, n.stringId); n = from[n.id] end
+					return #out > 0 and out or nil
+				elseif o.type == "Normal" and not o.isOnlyWeaponSet and steps[n.id] < 2 then
+					steps[o.id] = steps[n.id] + 1; from[o.id] = n; table.insert(queue, o)
+				end
+			end
+		end
+	end
+end
+
 function LH_load(kind, text, level, own, act)
 	level = tonumber(level)
 	info = { warnings = {} }
@@ -294,6 +318,14 @@ function LH_load(kind, text, level, own, act)
 		b.skillsTab.defaultGemLevel = "characterLevel"
 		t.passives = mergePassives(t.passives)
 		local unknown, disconnected = bp.ImportTree(b.spec, t)
+		local joined = 0
+		while disconnected > 0 and joined < 20 do
+			local add = joinGap(b.spec, t.passives)
+			if not add then break end
+			for _, id in ipairs(add) do table.insert(t.passives, { id = id }); joined = joined + 1 end
+			unknown, disconnected = bp.ImportTree(b.spec, t)
+		end
+		if joined > 0 then table.insert(info.warnings, joined == 1 and "the guide left out 1 small passive that joins up its tree, so I added it" or "the guide left out " .. joined .. " small passives that join up its tree, so I added them") end
 		if #unknown > 0 then table.insert(info.warnings, #unknown .. " passives in the guide are not in the current tree") end
 		if disconnected > 0 then table.insert(info.warnings, disconnected == 1 and "1 passive in the guide isn't joined to the rest of its tree, so it isn't counted" or disconnected .. " passives in the guide aren't joined to the rest of its tree, so they aren't counted") end
 		local set = b.skillsTab:NewSkillSet(nil, "Guide")
