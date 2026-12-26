@@ -1,0 +1,4 @@
+# Personal files: your gear, builds and history never belong in the repository
+gear/
+builds/
+data/
