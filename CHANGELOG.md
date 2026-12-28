@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+- New: verdicts for runes, soul cores, idols, skill gems, support gems, uncut gems, charms, tablets and relics, with what each adds to the build.
+- New: every item you copy gets a pop-up, including currency and items the app can't read.
+- New: the My gear tab lists the runes counted in each item.
+- Fixed: a few mixes of soul cores in one item lost some of their stats.
+- Fixed: runes in belts that can hold them, such as Darkness Enthroned, are included when comparing belts and planning upgrades.
+
 ## 1.0.3
 - Description rewritten: shorter, no repeats, and setup steps in order. The app itself is unchanged from 1.0.2.
 

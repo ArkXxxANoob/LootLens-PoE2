@@ -128,7 +128,7 @@ namespace BuildTracker {
 
       Check(sync, "UPDATE MY GEAR: tick this, then Ctrl+C each thing you're wearing, then untick"); sync.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
       sync.CheckedChanged += delegate { SyncChanged(); }; needsEngine.Add(sync);
-      tabs.TabPages.Add(Page("My gear", List(gear, "Slot", 130, "Wearing", 420, "Last updated", 330), sync, Btn("Import my character", ImportMine), Btn("Undo last change", Undo)));
+      tabs.TabPages.Add(Page("My gear", List(gear, "Slot", 130, "Wearing", 300, "Runes in it (counted)", 370, "Last updated", 200), sync, Btn("Import my character", ImportMine), Btn("Undo last change", Undo)));
       tabs.TabPages.Add(Page("History", List(history, "Time", 95, "Verdict", 125, "Item", 270, "Damage", 75, "Survival", 75, "Instead of", 230, "Build", 230)));
       Rich(about); about.Text = AboutText;
       tabs.TabPages.Add(Page("How it decides + safety", about));
@@ -150,9 +150,23 @@ Every item is put on your character inside Path of Building's calculator, and th
   EQUIP  -  a clear upgrade.
   SLIGHTLY BETTER  -  an upgrade, but a small one.
   YOUR CALL  -  a trade: more damage but easier to kill, much safer but less damage, or it costs you Spirit.
-  KEEP  -  useful later: you can't use it yet, it needs runes first, or it's a jewel or charm this build wants.
+  KEEP  -  useful later: you can't use it yet, it needs a socket or runes first, or it's a jewel this build wants.
   SKIP  -  no real gain.
   CAN'T READ  -  Path of Building doesn't know the item. The app never guesses.
+
+RUNES, SOUL CORES AND IDOLS
+  Each one is tried in every item you wear that can hold it, and the best place is shown with what it adds there.
+  SOCKET IT  -  there's an empty socket and it helps.   SWAP IN  -  better than one you have. Swapping destroys the old one.
+  KEEP  -  it would help, but the item needs a socket first.   The runes in your gear are listed in the My gear tab.
+
+GEMS
+  Skill gems are compared with the level you'd normally have. Support gems are tried on every skill in the build, and as a swap for
+  each support on your main skill. Uncut gems show what they can make. IN USE  -  the build has it, with what it adds.
+  The app knows the build's gems, not the ones in your bag.
+
+CHARMS, TABLETS AND RELICS
+  Charms are rated by what they protect you from, how much that matters for you, and how often they work. Path of Building has no number
+  for being frozen or stunned, so this is a rule of thumb. So are tablets (loot in maps) and relics (Trial of the Sekhemas only).
 
 WAYSTONES
   A waystone opens one endgame map. The app adds up risk: monster level above yours, your low resistances, and each dangerous modifier.
@@ -164,7 +178,7 @@ WAYSTONES
 
 WHAT IT CAN'T KNOW
   - Your real passive tree and gems, unless you load your own character from Path of Building. Until then it uses the guide's.
-  - Item rarity is shown but not scored. Charms and special effects Path of Building can't calculate are listed, not scored.
+  - Item rarity is shown but not scored. Special effects Path of Building can't calculate are listed as not counted.
 
 SAFETY
   What it does: reads the clipboard once each time you press Ctrl+C, and shows you information.
@@ -589,8 +603,12 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
       summary.Text = string.Format("{0}, level {1}:  {2:N0} {9}   |   {3:N0} life, {4:N0} shield   |   Fire {5}%  Cold {6}%  Lightning {7}%  Chaos {8}%",
         J.S(info, "class"), J.S(info, "level"), J.N(now, "dps"), J.N(now, "life"), J.N(now, "es"), J.N(res, "Fire"), J.N(res, "Cold"), J.N(res, "Lightning"), J.N(res, "Chaos"), J.S(info, "perHit") == "True" ? "damage per hit" : "DPS");
 
-      Dictionary<string, string> worn = new Dictionary<string, string>();
-      foreach (Obj g in J.A(info, "gear")) worn[J.S(g, "slot")] = J.S(g, "name");
+      Dictionary<string, string> worn = new Dictionary<string, string>(), runes = new Dictionary<string, string>();
+      foreach (Obj g in J.A(info, "gear")) {
+        worn[J.S(g, "slot")] = J.S(g, "name");
+        double free = J.N(g, "free"); string r = J.S(g, "runes");
+        runes[J.S(g, "slot")] = r + (free > 0 ? (r == "" ? "" : ", ") + free + (free == 1 ? " empty socket" : " empty sockets") : "");
+      }
       gear.Items.Clear(); int old = 0;
       foreach (string s in Slots) {
         if (s == "Weapon 2 Swap" && !worn.ContainsKey(s)) continue;
@@ -601,7 +619,8 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
           if (!fresh) old++;
         }
         string name; if (!worn.TryGetValue(s, out name)) name = File.Exists(GearFile(s)) ? "(not used with your current weapon)" : "";
-        gear.Items.Add(new ListViewItem(new[] { Nice(s), name, when }) { ForeColor = fresh ? Color.White : Color.Gold });
+        string inside; runes.TryGetValue(s, out inside);
+        gear.Items.Add(new ListViewItem(new[] { Nice(s), name, inside ?? "", when }) { ForeColor = fresh ? Color.White : Color.Gold });
       }
       List<string> warn = new List<string>();
       if (loadedNote != "") { warn.Add(loadedNote); loadedNote = ""; }
@@ -626,7 +645,7 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
       lastRead = DateTime.Now;
       string text;
       try { if (!Clipboard.ContainsText()) return; text = Clipboard.GetText(); }
-      catch (ExternalException) { status.ForeColor = Color.Tomato; status.Text = "Windows was busy and I missed that copy. Press Ctrl+C on the item again."; return; }
+      catch (ExternalException) { status.ForeColor = Color.Tomato; status.Text = "Windows was busy and I missed that copy. Press Ctrl+C on the item again."; Say("TRY AGAIN", "Windows was busy and I missed that copy. Press Ctrl+C on the item again."); return; }
       if (Waiting && !text.TrimStart().StartsWith("Item Class:")) {
         // Only while waiting for a guide: a Path of Building link or code you copied from its page.
         string t = text.Trim();
@@ -641,7 +660,7 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
 
     public void Judge(string raw) {
       if (!raw.TrimStart().StartsWith("Item Class:")) return;
-      if (current == null) { Busy("I saw that item, but there's no build loaded yet. Paste a build link or open a .build file first."); return; }
+      if (current == null) { Busy("I saw that item, but there's no build loaded yet. Paste a build link or open a .build file first."); Say("NO BUILD YET", "Load a build in the tracker first, then copy the item again."); return; }
       string text = Clean(raw);
       if (sync.Checked) { Place(text); return; }
       engine.Run<Obj>(delegate { return engine.CallJson("LH_judge", text); }, Ui<Obj>(delegate(Obj v) {
@@ -649,14 +668,17 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
         if (call == "WEARING") {
           // Same item, but it may have new runes or quality since it was saved.
           if (Clean(File.Exists(GearFile(slot)) ? File.ReadAllText(GearFile(slot)) : "") != text) { File.WriteAllText(GearFile(slot), text); Rewear(); }
-        } else if (Array.IndexOf(new[] { "NOT GEAR", "CAN'T READ", "CAN'T SCORE", "IDENTIFY" }, call) < 0) { Log(v); AddFind(text, v); }
+        } else if (Array.IndexOf(new[] { "NOT GEAR", "CAN'T READ", "CAN'T SCORE", "IDENTIFY" }, call) < 0) { Log(v); if (!Loose(v)) AddFind(text, v); }
         Pop(new Popup(v, Choices(v, text)));
       }, false));
     }
+    // Runes, gems, tablets and relics aren't worn, so they get an answer and a line in History but no "I equipped this".
+    static bool Loose(Obj v) { string k = J.S(v, "kind"); return k != "" && k != "charm"; }
+    void Say(string call, string note) { Obj v = new Obj(); v["call"] = call; v["notes"] = new object[] { note }; Pop(new Popup(v, null)); }
     List<KeyValuePair<string, Action>> Choices(Obj v, string text) {
       List<KeyValuePair<string, Action>> c = new List<KeyValuePair<string, Action>>();
       string call = J.S(v, "call");
-      if (call == "WEARING" || call == "NOT GEAR" || call == "CAN'T READ" || call == "CAN'T SCORE" || call == "IDENTIFY" || J.S(v, "class") == "Jewels" || J.S(v, "class") == "Waystones") return c;
+      if (call == "WEARING" || call == "NOT GEAR" || call == "CAN'T READ" || call == "CAN'T SCORE" || call == "IDENTIFY" || J.S(v, "class") == "Jewels" || J.S(v, "class") == "Waystones" || Loose(v)) return c;
       object[] options = J.A(v, "options");
       if (options.Length > 1) foreach (Obj o in options) { string s = J.S(o, "slot"); c.Add(new KeyValuePair<string, Action>("Equipped, replacing " + J.S(o, "replaces"), delegate { Equip(s, text); })); }
       else { string s = SlotOf(v); if (s != "") c.Add(new KeyValuePair<string, Action>("I equipped this", delegate { Equip(s, text); })); }
@@ -702,7 +724,7 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
       engine.Run<Obj>(delegate { return engine.CallJson("LH_place", text); }, Ui<Obj>(delegate(Obj p) {
         string[] slots = Array.ConvertAll(J.A(p, "slots"), Convert.ToString);
         Obj v = new Obj(); v["name"] = J.S(p, "name");
-        if (slots.Length == 0) { v["call"] = "NOT SAVED"; v["notes"] = new object[] { "I can't place that in a gear slot." }; Pop(new Popup(v, null)); return; }
+        if (slots.Length == 0) { v["call"] = "NOT SAVED"; v["notes"] = new object[] { "That isn't something you wear. Untick Update my gear first if you want a verdict on it." }; Pop(new Popup(v, null)); return; }
         // An item already saved goes back to its own slot; otherwise the first slot not yet updated.
         string slot = J.S(p, "worn");
         if (slot == "") slot = slots.FirstOrDefault(delegate(string s) { return !synced.Contains(s); }) ?? slots[slots.Length - 1];
@@ -886,8 +908,8 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
     protected override CreateParams CreateParams { get { CreateParams p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x00000008 | 0x00000080; return p; } }
     public static Color Colour(string call) {
       switch (call) {
-        case "EQUIP": case "GOOD TO RUN": return Color.LimeGreen; case "SLIGHTLY BETTER": return Color.YellowGreen; case "SKIP": case "NOT YET": return Color.Tomato;
-        case "WEARING": case "SAVED": return Color.DeepSkyBlue; case "KEEP": return Color.Orchid; case "NOT GEAR": return Color.Silver;
+        case "EQUIP": case "GOOD TO RUN": case "SOCKET IT": case "SWAP IN": case "USE IT": return Color.LimeGreen; case "SLIGHTLY BETTER": return Color.YellowGreen; case "SKIP": case "NOT YET": return Color.Tomato;
+        case "WEARING": case "SAVED": case "IN USE": return Color.DeepSkyBlue; case "KEEP": return Color.Orchid; case "NOT GEAR": return Color.Silver;
       }
       return Color.Gold;
     }
@@ -906,7 +928,7 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
         box.Controls.Add(Line("Survival  " + J.Pct(e), 13, Good(e), true));
       }
       if (J.S(v, "replaces") != "") box.Controls.Add(Line("Compared with: " + J.S(v, "replaces"), 11, Color.Gainsboro, false));
-      if (J.A(v, "good").Length > 0) box.Controls.Add(Line((J.S(v, "class") == "Waystones" ? "Reward:  " : "Gain:  ") + Join(v, "good"), 11, Color.LightGreen, false));
+      if (J.A(v, "good").Length > 0) box.Controls.Add(Line((J.S(v, "class") == "Waystones" ? "Reward:  " : J.S(v, "kind") == "tablet" || J.S(v, "kind") == "relic" ? "Adds:  " : "Gain:  ") + Join(v, "good"), 11, Color.LightGreen, false));
       if (J.A(v, "bad").Length > 0) box.Controls.Add(Line((J.S(v, "class") == "Waystones" ? "Danger:  " : "Lose:  ") + Join(v, "bad"), 11, Color.LightSalmon, false));
       if (v.ContainsKey("rDps")) box.Controls.Add(Line("With your current runes in it: damage " + J.Pct(J.N(v, "rDps")) + ", survival " + J.Pct(J.N(v, "rEhp")), 11, Color.Orchid, false));
       foreach (object n in J.A(v, "notes")) box.Controls.Add(Line(n.ToString(), 11, Color.Gainsboro, false));
@@ -915,8 +937,9 @@ Calculations by Path of Building Community (PoE2), MIT licence.";
       if (choices != null) foreach (KeyValuePair<string, Action> c in choices) { Action act = c.Value; buttons.Controls.Add(Btn(c.Key, delegate { Close(); act(); })); }
       buttons.Controls.Add(Btn("Close", delegate { Close(); }));
       box.Controls.Add(buttons); Controls.Add(box);
+      int lines = J.A(v, "notes").Length;
       bool brief = call == "NOT GEAR" || call == "SAVED" || call == "WEARING";
-      Timer hide = new Timer { Interval = brief ? 4000 : 15000 };
+      Timer hide = new Timer { Interval = !brief ? 15000 : lines > 1 ? 8000 : 4000 };
       hide.Tick += delegate { Close(); };
       FormClosed += delegate { hide.Stop(); hide.Dispose(); };
       hide.Start();

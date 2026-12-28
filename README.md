@@ -19,9 +19,13 @@ All of this happens on your own PC.
 ## Features
 
 **Checking items**
-- Weapons, off hands, armour, belts, amulets, rings and flasks, including two-handers, dual wielding and your second weapon set. Jewels are tried in an empty socket, and charms are listed for you to judge.
+- Weapons, off hands, armour, belts, amulets, rings and flasks, including two-handers, dual wielding and your second weapon set. Jewels are tried in an empty socket.
+- Runes, soul cores and idols are tried in everything you wear that can hold them. You see the best place, what it adds there, and what a swap would destroy.
+- Gems: what a skill gem's level does for your damage, which support to swap out, and what an uncut gem can make for your build.
+- Charms, tablets and relics get a rule-of-thumb verdict.
 - A new item without runes is also tested with the runes you use now, so the comparison is fair.
 - Waystones get a risk check for your level and resistances.
+- Anything else, such as currency, still gets a pop-up saying what it does.
 - The pop-up doesn't take focus from the game. Its **I equipped this** button updates your saved gear, and **Pause** stops it for a while.
 
 **Following a build**
@@ -33,7 +37,7 @@ All of this happens on your own PC.
 **Tabs**
 - **My finds:** items worth keeping, best first, scored again whenever your gear, level or build changes.
 - **Upgrade plan:** what to upgrade first and, for each slot, the guide's item, the stats you can realistically find at your level, and the best runes.
-- **My gear:** what you're wearing.
+- **My gear:** what you're wearing, and the runes counted in each item.
 - **History:** every item you checked.
 - **How it decides + safety:** the rules, inside the app.
 
@@ -81,11 +85,26 @@ If the pop-up hides behind the game, set the game's display mode to **Windowed F
 | EQUIP | A clear upgrade |
 | SLIGHTLY BETTER | A small upgrade |
 | YOUR CALL | A trade, such as more damage for less survival, or it costs you Spirit |
-| KEEP | Useful later: you can't use it yet, it needs runes first, or it's a jewel or charm the build wants |
+| KEEP | Useful later: you can't use it yet, it needs a socket or runes first, or it's a jewel the build wants |
 | SKIP | No real gain |
+| SOCKET IT / SWAP IN | A rune that helps: in an empty socket, or in place of one you have. Swapping destroys the old one |
+| USE IT | A gem or tablet worth using |
+| IN USE | Your build already has it. The numbers show what it adds |
+| NOT GEAR | It doesn't change your build by itself |
 | CAN'T READ / CAN'T SCORE | LootLens doesn't guess. Judge this one yourself |
 
 **The rule:** score = damage change + 40% of the survival change + 30% of the movement speed change. A score of 3 or more is EQUIP; 0.75 or more is SLIGHTLY BETTER. Losing more than 10% survival, or more than 3% damage, is never an automatic EQUIP. To change it, edit `verdict` and `score` in `engine/engine.lua`.
+
+### Runes and gems
+
+- An empty socket is free, so a small gain is enough for SOCKET IT. A swap needs a score of 0.75.
+- Skill gems are compared with the highest level you could normally use.
+- Support gems are tried on every skill in the build, and in place of each support on your main skill.
+- Effects Path of Building can't calculate are listed, not scored.
+
+### Charms, tablets and relics
+
+These are rules of thumb, not calculations. Charms are rated by what they protect you from, how much that matters for your character, and how often they work, because there's no number for being frozen or stunned. Tablets are judged on what they add to your maps, and relics on what helps in the Trial of the Sekhemas.
 
 ### Waystones
 
@@ -99,6 +118,7 @@ Path of Building covers every class, so LootLens does too. These are the tests, 
 |---|---|
 | All 27 ascendancies, one basic setup each | The better weapon got EQUIP and the worse one SKIP every time |
 | 1,851 item bases and 507 unique items | All read without a crash |
+| 3,222 copies of things you don't wear: every rune, soul core, idol, gem and charm, on two builds | Every one got an answer with a reason, and none changed the build's own numbers |
 | 572 skills, each on its own | 381 show damage. Most of the other 191 are buffs, curses, auras and triggers, which do no damage themselves |
 | Dual wielding, shields, quivers, two-handers, minions | Work |
 | Act stages made for all 27 ascendancies (135 stages) | Points, connections and gem levels were all possible |
@@ -128,7 +148,8 @@ These deal a share of another skill's damage, so no calculator can give them a n
 ## Known limits
 
 - Without your own character loaded, it uses the guide's passives and gems, with gem levels guessed from your level.
-- It doesn't know which jewels you already use. Precursor Tablets, charms, item rarity and unusual unique effects aren't scored.
+- It knows the build's gems, not the ones you own, and it doesn't know which jewels you already use.
+- Item rarity and unusual unique effects aren't scored.
 - Items added in a new patch show CAN'T READ until Path of Building updates.
 - It understands English item text only.
 - Loading straight from a link hasn't been tested on every site. If a link fails, paste the build's export code instead.
@@ -172,7 +193,7 @@ No build step: `run.ps1` compiles the C# with Windows PowerShell when it starts,
 | `engine/Engine.cs` | Runs Lua inside the app, and reads build links |
 | `engine/engine.lua` | Loads builds and scores items with Path of Building |
 | `engine/pob_stubs.lua` | Path of Building's file that lets it run without its window |
-| `tests/` | Class, setup, guide and act-stage checks. Run from the Path of Building folder with LuaJIT, with `TRACKER_ENGINE` set to the engine folder |
+| `tests/` | Class, setup, guide, act-stage, rune, gem and charm checks. Run from the Path of Building folder with LuaJIT, with `TRACKER_ENGINE` set to the engine folder |
 
 Your `gear`, `builds` and `data` folders are created on first run and ignored by git. Don't commit other people's guide files.
 
